@@ -1,0 +1,131 @@
+name: CI
+
+# Runs on every pull request, and is reused by the CD workflow on main.
+# Branch protection requires the "client" and "server" jobs to pass before merging.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    name: client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests with coverage (fails below the thresholds in vite.config.js)
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e "
+              const t = require('./coverage/coverage-summary.json').total;
+              const row = (k) => k + ': ' + t[k].pct + '%';
+              const out = ['### Client coverage', '', ['lines','statements','functions','branches'].map(row).join(' | ')].join('\n');
+              require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, out + '\n');
+            "
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-coverage
+          path: client/coverage
+          retention-days: 30
+
+  server:
+    name: server
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lunchbox_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lunchbox_ci
+      ACCESS_TOKEN_SECRET: ci-only-access-secret
+      REFRESH_TOKEN_SECRET: ci-only-refresh-secret
+      PORT: "5000"
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Apply migrations to an empty database
+        run: npx prisma migrate deploy
+      - name: Load seed data
+        run: npm run seed
+      - name: Start the API
+        run: |
+          node src/index.js > server.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:5000/api/health && exit 0
+            sleep 1
+          done
+          echo "API did not start"; cat server.log; exit 1
+      - name: Security checks (fails if any check is vulnerable)
+        run: node test-security.js
+      - name: Show server log on failure
+        if: failure()
+        run: cat server.log
+      - name: Dependency audit (reported, not blocking)
+        continue-on-error: true
+        run: npm audit --omit=dev
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and start the app and database with Docker Compose
+        run: docker compose up --build -d
+      - name: Wait for the app to be healthy
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:5000/api/health && exit 0
+            sleep 3
+          done
+          echo "App did not become healthy"; docker compose logs; exit 1
+      - name: Smoke test (demo login works and the web app is served)
+        run: |
+          curl -fsS -X POST http://localhost:5000/api/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"username":"seed_buyer","password":"password123"}' | grep -q accessToken
+          curl -fsS http://localhost:5000/ | grep -q 'id="root"'
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop the containers
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,29 @@
+# Render Blueprint: creates the web service and its PostgreSQL database.
+# Deploys are triggered by the CD workflow (.github/workflows/cd.yml), not by
+# every push, so only code that passed CI goes live.
+databases:
+  - name: lunchbox-db
+    plan: free
+    databaseName: lunchbox
+    user: lunchbox
+
+services:
+  - type: web
+    name: lunchbox-archive
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: lunchbox-db
+          property: connectionString
+      - key: ACCESS_TOKEN_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_SECRET
+        generateValue: true
+      # Loads the demo accounts and sample listings on each deploy.
+      - key: SEED_ON_START
+        value: "true"

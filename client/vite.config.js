@@ -16,7 +16,9 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.{js,jsx}'],
       exclude: ['src/main.jsx', 'src/test/**', 'src/**/*.test.{js,jsx}'],
-      reporter: ['text', 'html']
+      reporter: ['text', 'html', 'json-summary'],
+      // CI fails if coverage drops below these (see docs/QA.md)
+      thresholds: { lines: 80, statements: 80, functions: 80, branches: 70 }
     }
   }
 })

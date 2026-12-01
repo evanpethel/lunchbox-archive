@@ -1,0 +1,52 @@
+name: CD
+
+# On every push to main: run CI again, then deploy to Render and wait until the
+# live app reports this exact commit.
+#
+# One-time setup in GitHub (Settings -> Secrets and variables -> Actions):
+#   secret   RENDER_DEPLOY_HOOK_URL  (Render service -> Settings -> Deploy Hook)
+#   variable APP_URL                 (the public URL, e.g. https://lunchbox-archive.onrender.com)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    steps:
+      - name: Trigger the Render deploy
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK_URL" ]; then
+            echo "RENDER_DEPLOY_HOOK_URL secret is not set"; exit 1
+          fi
+          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Wait for the live app to report this commit
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          EXPECTED: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 60); do
+            LIVE=$(curl -fsS "$APP_URL/api/health" 2>/dev/null | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{console.log(JSON.parse(d).commit)}catch{console.log('')}})")
+            echo "attempt $i: live commit = '$LIVE'"
+            if [ "$LIVE" = "$EXPECTED" ]; then echo "Deployed $EXPECTED"; exit 0; fi
+            sleep 15
+          done
+          echo "Timed out waiting for $EXPECTED"; exit 1
