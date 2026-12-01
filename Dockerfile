@@ -5,7 +5,7 @@
 # Run:    see docker-compose.yml (it also starts PostgreSQL)
 
 # ---- Stage 1: build the React client -------------------------------------
-FROM node:22-bookworm-slim AS client-build
+FROM node:25-bookworm-slim AS client-build
 WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm ci
@@ -13,7 +13,7 @@ COPY client/ ./
 RUN npm run build
 
 # ---- Stage 2: install server dependencies and generate the Prisma client --
-FROM node:22-bookworm-slim AS server-deps
+FROM node:25-bookworm-slim AS server-deps
 WORKDIR /app/server
 # bcrypt is a native module; the build tools are only needed in this stage.
 RUN apt-get update \
@@ -27,7 +27,7 @@ COPY server/prisma.config.ts ./
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
 
 # ---- Stage 3: runtime image ----------------------------------------------
-FROM node:22-bookworm-slim AS runtime
+FROM node:25-bookworm-slim AS runtime
 ENV NODE_ENV=production
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates \
