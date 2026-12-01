@@ -27,4 +27,16 @@ describe("ListingCard", () => {
     expect(screen.getByText("Sold")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Buy" })).not.toBeInTheDocument()
   })
+
+  it("calls onAddToCart with the listing id when Add to Cart is clicked", async () => {
+    const onAddToCart = vi.fn()
+    render(<ListingCard listing={listed} onBuy={() => {}} onAddToCart={onAddToCart} />)
+    await userEvent.click(screen.getByRole("button", { name: "Add to Cart" }))
+    expect(onAddToCart).toHaveBeenCalledWith("l1")
+  })
+
+  it("disables the button and says In Cart when the listing is already in the cart", () => {
+    render(<ListingCard listing={listed} onBuy={() => {}} onAddToCart={() => {}} inCart />)
+    expect(screen.getByRole("button", { name: "In Cart" })).toBeDisabled()
+  })
 })

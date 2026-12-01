@@ -1,7 +1,7 @@
 import ListingCard from "./ListingCard"
 import { useListingFilters } from "../hooks/useListingFilters"
 
-export default function ListingBrowse({ listings, onBuy }) {
+export default function ListingBrowse({ listings, onBuy, onAddToCart, cartIds = [] }) {
   const {
     searchTerm, setSearchTerm,
     ageFilter, setAgeFilter,
@@ -36,7 +36,13 @@ export default function ListingBrowse({ listings, onBuy }) {
 
       <div className="listing-grid">
         {filtered.map(listing => (
-          <ListingCard key={listing.id} listing={listing} onBuy={onBuy} />
+          <ListingCard
+            key={listing.id}
+            listing={listing}
+            onBuy={onBuy}
+            onAddToCart={onAddToCart}
+            inCart={cartIds.includes(listing.id)}
+          />
         ))}
       </div>
     </div>

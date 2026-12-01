@@ -205,6 +205,78 @@ describe("App: my listings", () => {
   })
 })
 
+describe("App: cart", () => {
+  it("adds listings to the cart and shows them on the cart page", async () => {
+    const user = await renderLoggedIn()
+    expect(screen.getByRole("button", { name: "Cart (0)" })).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole("button", { name: "Add to Cart" })[1])
+    await user.click(screen.getByRole("button", { name: "Cart (1)" }))
+
+    expect(screen.getByRole("heading", { name: "Cart" })).toBeInTheDocument()
+    expect(screen.getByText("Star Wars Tin")).toBeInTheDocument()
+    expect(screen.getByText("Total: $80.00")).toBeInTheDocument()
+  })
+
+  it("removes an item from the cart", async () => {
+    const user = await renderLoggedIn()
+    await user.click(screen.getAllByRole("button", { name: "Add to Cart" })[0])
+    await user.click(screen.getByRole("button", { name: "Cart (1)" }))
+    await user.click(screen.getByRole("button", { name: "Remove" }))
+    expect(screen.getByText("Your cart is empty.")).toBeInTheDocument()
+  })
+
+  it("buys every cart item at checkout and refreshes the listings", async () => {
+    const user = await renderLoggedIn()
+    routes["POST /api/listings/l1/buy"] = () => ({ status: 200, body: { id: "l1", status: "sold" } })
+    routes["POST /api/listings/l2/buy"] = () => ({ status: 200, body: { id: "l2", status: "sold" } })
+
+    // Each click turns that card's button into a disabled "In Cart", so the
+    // next remaining "Add to Cart" button is always at index 0.
+    await user.click(screen.getAllByRole("button", { name: "Add to Cart" })[0])
+    await user.click(screen.getAllByRole("button", { name: "Add to Cart" })[0])
+    await user.click(screen.getByRole("button", { name: "Cart (2)" }))
+    await user.click(screen.getByRole("button", { name: "Checkout" }))
+
+    expect(await screen.findByText("Purchased 2 items.")).toBeInTheDocument()
+    expect(callsTo("POST", "/api/listings/l1/buy")).toHaveLength(1)
+    expect(callsTo("POST", "/api/listings/l2/buy")).toHaveLength(1)
+    expect(callsTo("GET", "/api/listings").length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByRole("button", { name: "Cart (0)" })).toBeInTheDocument()
+  })
+
+  it("reports items that were sold to someone else and keeps checking out the rest", async () => {
+    const user = await renderLoggedIn()
+    routes["POST /api/listings/l1/buy"] = () => ({
+      status: 409, body: { error: { message: "Listing is no longer available." } }
+    })
+    routes["POST /api/listings/l2/buy"] = () => ({ status: 200, body: { id: "l2", status: "sold" } })
+
+    // Each click turns that card's button into a disabled "In Cart", so the
+    // next remaining "Add to Cart" button is always at index 0.
+    await user.click(screen.getAllByRole("button", { name: "Add to Cart" })[0])
+    await user.click(screen.getAllByRole("button", { name: "Add to Cart" })[0])
+    await user.click(screen.getByRole("button", { name: "Cart (2)" }))
+    await user.click(screen.getByRole("button", { name: "Checkout" }))
+
+    expect(await screen.findByText("Purchased 1 item.")).toBeInTheDocument()
+    expect(screen.getByText("No longer available: Superman Lunchbox.")).toBeInTheDocument()
+  })
+
+  it("logs out when checkout is rejected with 401", async () => {
+    const user = await renderLoggedIn()
+    routes["POST /api/listings/l1/buy"] = () => ({
+      status: 401, body: { error: { message: "Invalid or expired token." } }
+    })
+
+    await user.click(screen.getAllByRole("button", { name: "Add to Cart" })[0])
+    await user.click(screen.getByRole("button", { name: "Cart (1)" }))
+    await user.click(screen.getByRole("button", { name: "Checkout" }))
+
+    expect(await screen.findByText(/session expired/i)).toBeInTheDocument()
+  })
+})
+
 describe("App: log out", () => {
   it("returns to the log-in form", async () => {
     const user = await renderLoggedIn()
