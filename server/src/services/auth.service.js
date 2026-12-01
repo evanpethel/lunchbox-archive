@@ -9,6 +9,12 @@ class InvalidCredentialsError extends Error {}
 
 const MIN_PASSWORD_LENGTH = 8;
 
+// Only these fields ever leave the server. The database row also holds the
+// password hash, which must never be sent to a client.
+function toPublicUser(user) {
+    return { id: user.id, username: user.username };
+}
+
 export const AuthService = {
     async register({ username, password }) {
         assertNonEmpty(username, "username", "MISSING_DISPLAY_NAME");
@@ -37,10 +43,13 @@ export const AuthService = {
             throw new UsernameAlreadyRegisteredError();
         }
         const tokens = TokenService.issueTokens(user);
-        return { user, ...tokens };
+        return { user: toPublicUser(user), ...tokens };
     },
 
     async login({ username, password }) {
+        assertNonEmpty(username, "username", "MISSING_DISPLAY_NAME");
+        assertNonEmpty(password, "password", "MISSING_PASSWORD");
+
         const user = await UserRepository.findByUsername(username);
 
         if (!user) {
@@ -55,7 +64,7 @@ export const AuthService = {
 
         const tokens = TokenService.issueTokens(user);
 
-        return { user, ...tokens };
+        return { user: toPublicUser(user), ...tokens };
     },
 };
 

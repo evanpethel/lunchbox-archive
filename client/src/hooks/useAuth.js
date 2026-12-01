@@ -14,25 +14,38 @@ function isTokenExpired(token) {
   }
 }
 
+const SESSION_EXPIRED_MESSAGE = "Your session expired. Please log in again."
+
+// Reads the saved session without changing anything, so it is safe to call
+// while rendering. Returns the user to restore (or null) and, if a stale
+// session was found, the message to show on the login screen.
+function readSavedSession() {
+  const savedUser = localStorage.getItem("currentUser")
+  const savedToken = localStorage.getItem("accessToken")
+
+  if (savedUser && savedToken && !isTokenExpired(savedToken)) {
+    try {
+      return { user: JSON.parse(savedUser), message: "" }
+    } catch {
+      // A corrupted saved user falls through and is treated as stale.
+    }
+  }
+
+  return { user: null, message: savedUser ? SESSION_EXPIRED_MESSAGE : "" }
+}
+
 export function useAuth() {
-  const [currentUser, setCurrentUser] = useState(null)
-  const [error, setError] = useState("")
+  const [saved] = useState(readSavedSession)
+  const [currentUser, setCurrentUser] = useState(saved.user)
+  const [error, setError] = useState(saved.message)
 
-  // Restore session on page load if a saved token is still valid
+  // If the saved session was stale, clear it from storage.
   useEffect(() => {
-    const savedUser = localStorage.getItem("currentUser")
-    const savedToken = localStorage.getItem("accessToken")
-
-    if (savedUser && savedToken && !isTokenExpired(savedToken)) {
-      setCurrentUser(JSON.parse(savedUser))
-    } else if (savedUser || savedToken) {
+    if (saved.user === null) {
       localStorage.removeItem("accessToken")
       localStorage.removeItem("currentUser")
-      if (savedUser) {
-        setError("Your session expired. Please log in again.")
-      }
     }
-  }, [])
+  }, [saved])
 
   async function register(username, password) {
     setError("")
@@ -53,7 +66,7 @@ export function useAuth() {
       localStorage.setItem("currentUser", JSON.stringify(data.user))
       setCurrentUser(data.user)
       return true
-    } catch (err) {
+    } catch {
       setError("Could not reach the server. Is it running?")
       return false
     }
@@ -78,7 +91,7 @@ export function useAuth() {
       localStorage.setItem("currentUser", JSON.stringify(data.user))
       setCurrentUser(data.user)
       return true
-    } catch (err) {
+    } catch {
       setError("Could not reach the server. Is it running?")
       return false
     }
@@ -93,7 +106,7 @@ export function useAuth() {
   // Called when the server rejects our token (401): log out and tell the user why.
   function expireSession() {
     logout()
-    setError("Your session expired. Please log in again.")
+    setError(SESSION_EXPIRED_MESSAGE)
   }
 
   return { currentUser, register, login, logout, expireSession, error }

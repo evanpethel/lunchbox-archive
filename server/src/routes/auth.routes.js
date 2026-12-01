@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { AuthService, UsernameAlreadyRegisteredError, WeakPasswordError, InvalidCredentialsError } from "../services/auth.service.js";
+import { ValidationError } from "../utils/validation.js";
 
 const router = Router();
 
@@ -20,7 +21,12 @@ router.post("/auth/register", async (req, res) => {
             return res.status(400).json({ error: { code: "WEAK_PASSWORD", message: "Password does not meet strength requirements." } });
         }
 
-        res.status(400).json({ error: { code: err.code || "VALIDATION_ERROR", message: err.message } });
+        if (err instanceof ValidationError) {
+            return res.status(400).json({ error: { code: err.code || "VALIDATION_ERROR", message: err.message } });
+        }
+
+        console.error(err);
+        res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });
     }
 });
 
@@ -37,7 +43,12 @@ router.post("/auth/login", async (req, res) => {
             return res.status(401).json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid username or password." } });
         }
 
-        res.status(400).json({ error: { code: "BAD_REQUEST", message: err.message } });
+        if (err instanceof ValidationError) {
+            return res.status(400).json({ error: { code: err.code || "VALIDATION_ERROR", message: err.message } });
+        }
+
+        console.error(err);
+        res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "Something went wrong." } });
     }
 });
 

@@ -55,12 +55,14 @@ function App() {
       }
 
       setListings(all)
-    } catch (err) {
+    } catch {
       setApiError("Could not load listings. Is the server running?")
     }
   }
 
   useEffect(() => {
+    // Loading data when the page opens is the intended use of an effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchListings()
   }, [])
 
@@ -80,7 +82,7 @@ function App() {
       }
       await fetchListings()
       setView("browse")
-    } catch (err) {
+    } catch {
       setApiError("Could not create listing. Is the server running?")
     }
   }
@@ -97,7 +99,7 @@ function App() {
         return
       }
       await fetchListings()
-    } catch (err) {
+    } catch {
       setApiError("Could not complete purchase. Is the server running?")
     }
   }
@@ -116,7 +118,7 @@ function App() {
         return
       }
       await fetchListings()
-    } catch (err) {
+    } catch {
       setApiError("Could not save changes. Is the server running?")
     }
   }
@@ -133,7 +135,7 @@ function App() {
         return
       }
       await fetchListings()
-    } catch (err) {
+    } catch {
       setApiError("Could not delete listing. Is the server running?")
     }
   }

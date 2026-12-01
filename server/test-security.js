@@ -7,6 +7,7 @@
 //   - requests without a valid token get 401
 //   - non-owners editing/deleting someone else's listing get 403
 //   - the listing owner comes from the token, never from the request body
+//   - register and login responses never include the password hash
 //
 // Before the auth fix, the checks print VULNERABLE. After the fix, all should print secure.
 // Positive controls confirm the script itself works (owners can still edit and delete).
@@ -67,7 +68,7 @@ async function register(prefix) {
   if (status !== 201) {
     throw new Error(`Could not register ${username}: ${status} ${JSON.stringify(data)}`);
   }
-  return { id: data.user.id, token: data.accessToken, username };
+  return { id: data.user.id, token: data.accessToken, username, user: data.user };
 }
 
 function listingBody(sellerId, overrides = {}) {
@@ -184,6 +185,26 @@ async function run() {
       "Listing owner comes from the token, not the request body",
       ownerFromToken || rejected,
       `got ${spoof.status}, sellerId = ${spoof.data?.sellerId} (bob is ${bob.id}, alice is ${alice.id})`
+    );
+  }
+
+  // ---- Data exposure: the API must never return password hashes ----
+  console.log("\nData exposure (what the API returns about users)");
+  {
+    check(
+      "Register response does not include the password hash",
+      !("passwordHash" in alice.user),
+      `register returned user fields: ${Object.keys(alice.user).join(", ")}`
+    );
+
+    const login = await api("POST", "/auth/login", {
+      body: { username: alice.username, password: "password123" },
+    });
+    const loginFields = Object.keys(login.data?.user ?? {});
+    check(
+      "Login response does not include the password hash",
+      login.status === 200 && !loginFields.includes("passwordHash"),
+      `login returned user fields: ${loginFields.join(", ")}`
     );
   }
 
