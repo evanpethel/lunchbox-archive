@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import ListingBrowse from "./components/ListingBrowse"
 import ListingForm from "./components/ListingForm"
 import MyListings from "./components/MyListings"
+import Cart from "./components/Cart"
 import AuthForm from "./components/AuthForm"
 import { useAuth } from "./hooks/useAuth"
 import "./App.css"
@@ -11,6 +12,9 @@ const API_BASE = "/api"
 function App() {
   const [listings, setListings] = useState([])
   const [view, setView] = useState("browse")
+  // Ids of listings in the cart. Each listing is one-of-a-kind, so there are
+  // no quantities. The cart lives in memory only and is cleared on logout.
+  const [cartIds, setCartIds] = useState([])
   const [apiError, setApiError] = useState("")
   const { currentUser, register, login, logout, expireSession, error } = useAuth()
 
@@ -28,6 +32,7 @@ function App() {
 
     if (res.status === 401) {
       expireSession()
+      setCartIds([])
       setView("browse")
       setApiError("")
       return null
@@ -104,6 +109,55 @@ function App() {
     }
   }
 
+  // Derived from the listings, so an item someone else buys (or the seller
+  // deletes) drops out of the cart on the next refresh.
+  const cartItems = listings.filter(l => cartIds.includes(l.id) && l.status === "listed")
+
+  function handleAddToCart(id) {
+    setCartIds(ids => (ids.includes(id) ? ids : [...ids, id]))
+  }
+
+  function handleRemoveFromCart(id) {
+    setCartIds(ids => ids.filter(existing => existing !== id))
+  }
+
+  // Buys every item in the cart, one request each (the server has no bulk
+  // endpoint). Returns { purchased, failed } for the cart page to display, or
+  // null if the whole attempt stopped early (session expired or server down).
+  async function handleCheckout() {
+    setApiError("")
+    const purchased = []
+    const failed = []
+    let stopped = false
+
+    try {
+      for (const item of cartItems) {
+        const res = await apiFetch(`/listings/${item.id}/buy`, { method: "POST" })
+        if (!res) return null  // 401: apiFetch already logged the user out
+        if (res.ok) {
+          purchased.push(item.id)
+        } else {
+          failed.push(item.title)  // e.g. 409, someone else bought it first
+        }
+      }
+    } catch {
+      stopped = true
+      setApiError("Could not complete checkout. Is the server running?")
+    }
+
+    // Anything bought leaves the cart; failed items stay until the refresh
+    // shows they are gone.
+    setCartIds(ids => ids.filter(id => !purchased.includes(id)))
+    await fetchListings()
+
+    return stopped ? null : { purchased: purchased.length, failed }
+  }
+
+  function handleLogout() {
+    setCartIds([])
+    logout()
+  }
+
   async function handleEdit(id, updatedFields) {
     setApiError("")
     try {
@@ -150,7 +204,8 @@ function App() {
             <button className="btn" onClick={() => setView("browse")}>Browse</button>
             <button className="btn" onClick={() => setView("create")}>Create Listing</button>
             <button className="btn" onClick={() => setView("mine")}>My Listings</button>
-            <button className="btn btn-primary" onClick={logout}>Log Out</button>
+            <button className="btn" onClick={() => setView("cart")}>Cart ({cartItems.length})</button>
+            <button className="btn btn-primary" onClick={handleLogout}>Log Out</button>
           </div>
         ) : null}
       </header>
@@ -158,10 +213,20 @@ function App() {
       {apiError && <p className="error-text" style={{ padding: "0 24px" }}>{apiError}</p>}
 
       {!currentUser && <AuthForm onRegister={register} onLogin={login} error={error} />}
-      {currentUser && view === "browse" && <ListingBrowse listings={listings} onBuy={handleBuy} />}
+      {currentUser && view === "browse" && (
+        <ListingBrowse
+          listings={listings}
+          onBuy={handleBuy}
+          onAddToCart={handleAddToCart}
+          cartIds={cartIds}
+        />
+      )}
       {currentUser && view === "create" && <ListingForm onSubmit={handleCreate} submitLabel="Create Listing" />}
       {currentUser && view === "mine" && (
         <MyListings listings={listings} currentUser={currentUser} onEdit={handleEdit} onDelete={handleDelete} />
+      )}
+      {currentUser && view === "cart" && (
+        <Cart items={cartItems} onRemove={handleRemoveFromCart} onCheckout={handleCheckout} />
       )}
     </div>
   )
