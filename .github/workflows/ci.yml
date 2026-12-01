@@ -102,3 +102,30 @@ jobs:
       - name: Dependency audit (reported, not blocking)
         continue-on-error: true
         run: npm audit --omit=dev
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and start the app and database with Docker Compose
+        run: docker compose up --build -d
+      - name: Wait for the app to be healthy
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:5000/api/health && exit 0
+            sleep 3
+          done
+          echo "App did not become healthy"; docker compose logs; exit 1
+      - name: Smoke test (demo login works and the web app is served)
+        run: |
+          curl -fsS -X POST http://localhost:5000/api/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"username":"seed_buyer","password":"password123"}' | grep -q accessToken
+          curl -fsS http://localhost:5000/ | grep -q 'id="root"'
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop the containers
+        if: always()
+        run: docker compose down -v
