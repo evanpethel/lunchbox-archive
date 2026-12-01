@@ -7,7 +7,7 @@ Marketplace for collectors of vintage lunchboxes.
 |---|---|
 | Public URL | **https://lunchbox-archive-np6b.onrender.com** |
 | Release | **v1.0** (tag `v1.0`, same commit as tag `milestone-3`) |
-| Exact source version | **FILL IN: full SHA of the v1.0 commit** (`git rev-parse v1.0`). The live app reports the running commit at `/api/health` (`commit`) |
+| Exact source version | 3bc20653f1ad6e89e2037527b6b40ed6fdbb6b83 (`git rev-parse v1.0`). The live app reports the running commit at `/api/health` (`commit`) |
 | Repository | https://github.com/evanpethel/lunchbox-archive |
 
 The site runs on Render's free tier: the first request after a quiet period can take about a minute while the service wakes up. Log in with a demo account below.
