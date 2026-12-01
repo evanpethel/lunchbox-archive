@@ -1,0 +1,20 @@
+# Risk Register
+
+Likelihood (L) and impact (I) are rated Low, Medium or High. Status is as of v1.0 (2026-11-30). Owners: **E** = Evan Pethel, **L** = Luke Bird.
+
+| ID | Risk | L | I | Mitigation | Owner | Status |
+|---|---|---|---|---|---|---|
+| R1 | The free hosted database is temporary and may be removed, taking the demo data with it (the Prisma database used earlier in the project already expired once) | High | Medium | Demo data is recreated automatically on each deploy (`SEED_ON_START`); migrations are in the repository; the maintenance plan documents how to make a backup and move to a paid or different database | E | Open, accepted |
+| R2 | The free web service sleeps after a period of no traffic, so the first request after idle time is slow | High | Low | Documented in the README; open the app a minute before a demo; `/api/health` can be pinged to warm it | E | Accepted |
+| R3 | Secrets leak (database URL, token secrets). Credentials were shared outside a secret store during development | Medium | High | Production secrets live only in Render and GitHub secrets; `.env` is git-ignored; `.env.example` has no values; rotate any credential that was shared in chat or screenshots before real use | E | Mitigated, rotate before real users |
+| R4 | Known vulnerable dependencies: `bcrypt` pulls in a vulnerable `tar` (1 critical, 2 high, 3 moderate), reached only at install time, not while serving requests | Medium | Medium | `npm audit` runs in CI (reported, not blocking); Dependabot opens weekly update PRs; planned: upgrade `bcrypt` to v6 and re-run the tests and security checks | L | Open |
+| R5 | No rate limiting on login or registration, so passwords can be guessed by brute force | Medium | High | Passwords are bcrypt-hashed and must be at least 8 characters; planned: add `express-rate-limit` on `/api/auth/*` | L | Open |
+| R6 | Access tokens are kept in `localStorage`, so a cross-site-scripting bug would expose them | Low | High | React escapes rendered text; tokens expire after 15 minutes; the server returns no password hashes (fixed in M3); planned: move to httpOnly cookies | E | Accepted |
+| R7 | The server has no unit or integration tests, so backend changes can regress unnoticed | Medium | Medium | CI applies migrations, seeds the database and runs 10 security checks on every pull request; planned: supertest integration tests against a test database | L | Open |
+| R8 | Access tokens cannot be revoked before they expire (stateless tokens, no refresh endpoint in use) | Low | Medium | Short 15-minute lifetime; planned: refresh-token endpoint and a revocation list | L | Accepted |
+| R9 | Listing photos are plain URLs: links can break, and the URL is not validated | Medium | Low | Browsers do not run scripts from image sources; planned: file upload with size and type limits, or URL validation | E | Open |
+| R10 | A bad migration or deploy takes the app down | Low | High | Migrations run on every start and CI applies them to an empty database first; CD only deploys code that passed CI; rollback steps are in `docs/MAINTENANCE.md` | L | Mitigated |
+| R11 | Deploy pipeline fails or the deploy hook stops working | Medium | Medium | CD can be re-run manually (`workflow_dispatch`); the job fails loudly if the live app does not report the expected commit within 15 minutes | E | Mitigated |
+| R12 | Work arrives in last-minute bursts before deadlines (see `docs/METRICS.md`), which raises the chance of defects | High | Medium | Branch protection with required CI checks and one approval; smaller, steadier pull requests (see `CONTRIBUTING.md`) | E, L | Process change adopted |
+| R13 | Only two maintainers, so knowledge or availability can be lost | Medium | Medium | Setup, conventions, security and operations are documented in `docs/`; every change is reviewed by the other person | E, L | Mitigated |
+| R14 | No audit log or monitoring beyond platform logs, so abuse would be hard to detect | Medium | Low | Unexpected errors are logged; Render keeps logs; planned: structured request logging | L | Accepted |
