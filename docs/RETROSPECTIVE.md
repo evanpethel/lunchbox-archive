@@ -54,7 +54,15 @@ A marketplace where collectors list, browse, search and buy vintage lunchboxes. 
 AI assistance was used for drafting documentation, test scaffolding, CI configuration and the Milestone 3 feature. 
 
 Milestone 3 AI Feature Specifics:
-**LUKE FILL IN**
+
+In Milestone 3 we used AI to create the shopping cart feature. This feature  was created with the usage of Claude Sonnet 5.5. The steps in the workflow were as follows:
+
+1. We uploaded a zip file containing the relevant files to the agent so that any code written would be done with proper context and less likely to contain errors.
+2. We described the requested feature to the agent with added clarifications where a specific detail was unclear (For example, clarification that Shopping Carts should not persist in the database between sessions)
+3. The agent was able to generate most of the feature correctly on the first try, but there were some issues that required manual correction.
+4. The agent generated appropriate additions to the testing suite for the new Shopping Cart feature. The tests were initially flawed, but were fixed after the issues were pointed out.
+5. Because the agent coud not run the tests, they were run locally and found to all pass. We also manually tested the fature to confirm that it functioned as envisioned. After confiming everything was correct, A pull request was opened and approved.
+
 
 The main lessons:
 
