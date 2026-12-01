@@ -7,7 +7,7 @@ Marketplace for collectors of vintage lunchboxes.
 |---|---|
 | Public URL | **https://lunchbox-archive-np6b.onrender.com** |
 | Release | **v1.0** (tag `v1.0`, same commit as tag `milestone-3`) |
-| Exact source version | **dcda209e6d7b4b54576e10d9ce8d97db4df0dbf3** The live app reports it at `/api/health` (`commit`) |
+| Exact source version | **FILL IN: full SHA of the v1.0 commit** (`git rev-parse v1.0`). The live app reports the running commit at `/api/health` (`commit`) |
 | Repository | https://github.com/evanpethel/lunchbox-archive |
 
 The site runs on Render's free tier: the first request after a quiet period can take about a minute while the service wakes up. Log in with a demo account below.
@@ -87,24 +87,25 @@ Opens at http://localhost:5173. The Vite dev server proxies `/api/*` to the back
 
 ## Automated tests
 ```bash
-cd client && npm ci && npm run lint && npm run test:coverage   # 69 unit tests, coverage thresholds enforced
+cd client && npm ci && npm run lint && npm run test:coverage   # 81 unit tests, coverage thresholds enforced
 cd server && node test-security.js                              # 10 security checks, server must be running
-cd server && node test-manual.js                                # API smoke test, server must be running
 ```
-All of the above except `test-manual.js` also run in GitHub Actions on every pull request (see `.github/workflows/ci.yml`).
+All of the above also run in GitHub Actions on every pull request (see `.github/workflows/ci.yml`).
 
 ## Expected behavior
-Visitors can browse, search and filter listings. Registered users can create, edit and delete their own listings and buy other users' listings; a bought listing disappears from Browse and shows as sold in the seller's My Listings. Requests that change data without a valid token get 401; changing someone else's listing gets 403.
+Visitors can browse, search and filter listings. Registered users can create, edit and delete their own listings, buy other users' listings, or add listings to a cart and check out; a bought listing disappears from Browse and shows as sold in the seller's My Listings. Requests that change data without a valid token get 401; changing someone else's listing gets 403.
 
 ## Known limitations
 - No rate limiting on login, no backend unit tests, and tokens are stored in `localStorage` (see `docs/RISKS.md`).
 - Listing photos are URLs, not uploads.
 - There is no "My Purchases" view.
+- The shopping cart is kept in memory only: it is emptied on refresh, logout or session expiry. Checkout buys each item with a separate request, and items another user bought first are reported as no longer available.
+- `server/test-manual.js` was written before authentication was added and no longer runs against the current server; the CI security checks replace it.
 - `npm audit` reports findings through `bcrypt` (server) and development tooling (client); accepted and tracked in `docs/RISKS.md`.
 - Free-tier hosting: the service sleeps when idle, and the free database can expire (`docs/MAINTENANCE.md` explains how to back up and recover). Demo data is restored on every deploy.
 
 ## More documentation
-`docs/CONTRIBUTING.md` (workflow, CI/CD), `docs/QA.md`, `docs/SECURITY.md`, `docs/METRICS.md`, `docs/RISKS.md`, `docs/MAINTENANCE.md`, `docs/CHANGELOG.md`.
+`docs/CONTRIBUTING.md` (workflow, CI/CD), `docs/QA.md`, `docs/SECURITY.md`, `docs/METRICS.md`, `docs/RISKS.md`, `docs/MAINTENANCE.md`, `docs/CHANGELOG.md`, `docs/RETROSPECTIVE.md`, `docs/CONTRIBUTIONS.md`.
 
 # Definition of Done
 All errors are resolved, release documentation is written and edited, all milestone deliverables are met
@@ -120,7 +121,7 @@ You can register a new account in step 1, or log in with a seeded test account i
 5. Confirm the listing disappears from both windows' browse views and shows as sold under the original seller's "My Listings"
 6. Edit and delete one of your own listings to confirm both work
 
-A manual test script covering all of the above (plus the concurrent-buy race condition specifically) is available at server/test-manual.js — run with `node test-manual.js` while the server is running
+A manual test script for this flow, `server/test-manual.js`, was written for Milestone 1 and predates authentication, so it no longer runs against the current server. Follow the steps above by hand instead.
 ## Contribution:
 - Evan Pethel — Frontend development (React/Vite client, authentication UI, listing browse/search/filter, listing creation/edit/delete forms, buy flow, API integration), UX/visual design pass, API contract documentation, backend bug fixes and Prisma 7 migration/setup.
 - Luke Bird — Backend development (Express server, Prisma schema design, repository/service/route layering, authentication service with JWT and bcrypt, listing endpoints)
@@ -143,9 +144,11 @@ A manual test script covering all of the above (plus the concurrent-buy race con
 - Docker image and `docker-compose.yml`; one-command local run.
 - CI on every pull request (lint, tests, coverage thresholds, build, migrations, seed, security checks, Docker build); `main` requires these checks and one approval.
 - CD to Render after CI passes, verified through `/api/health`.
+- Shopping cart feature (add to cart, total, remove, checkout), with a disclosed AI-assisted workflow: see `docs/RETROSPECTIVE.md`.
 - Metrics report, risk register and maintenance plan.
+- Semester retrospective, final contribution statement and demo script.
 - Security fix: register and login no longer return `passwordHash` (found by new checks, evidence in `docs/evidence/security/`).
 ## Contribution
 - Evan Pethel: frontend, Docker/CI/CD and deployment, documentation, frontend tests.
-- Luke Bird: backend, database schema and migrations, authentication, reviews of infrastructure changes.
+- Luke Bird: backend, database schema and migrations, authentication, the shopping cart feature, reviews of infrastructure changes.
 - Both reviewed each other's pull requests.
