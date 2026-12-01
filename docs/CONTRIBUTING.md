@@ -17,11 +17,6 @@ docs/     README, API contract, QA plan, security notes, evidence
   - Repositories are the only code that talks to Prisma.
   - Do not call Prisma from routes or services.
 
-## Prerequisites
-
-- Node 22 or newer
-- A PostgreSQL database URL in `server/.env` (see `server/.env.example`)
-
 ## Branching
 
 - `main` is always working and is the only long-lived branch. Nobody commits to it directly.
@@ -60,22 +55,32 @@ git checkout -b add-something
 
 Reviewers should pull the branch and run the verify steps, not just read the diff. If a change touches auth, ownership, or user input, the reviewer should also try to break it.
 
-When a PR depends on another, say "Merge #N first" at the top of its description. This matters most when a client change depends on a server change (for example, the client stops sending a field the old server still expects): merge the server PR first.
+When a PR depends on another, say "Merge #N first" at the top of its description.
 
 ## Tests
 
-Run these before opening a PR.
+Run these before opening a PR. CI runs the same checks on every pull request and blocks the merge if any of them fail.
 
 | What | Where | Command |
 |---|---|---|
 | Frontend unit tests | `client/` | `npm test` |
+| Frontend lint | `client/` | `npm run lint` |
 | Frontend coverage | `client/` | `npm run test:coverage` |
 | Server smoke test | `server/` | `node test-manual.js` (server must be running) |
 | Security check | `server/` | `node test-security.js` (server must be running) |
 
-Coverage target (see [QA.md](QA.md)): 80% of lines overall and 90% for hooks and components in `client/`. Backend unit and integration tests are planned; `server/test-manual.js` needs updating for token auth. A PR should not lower coverage without a reason stated in its description.
+Coverage thresholds (enforced in CI, see [QA.md](QA.md)): 80% lines, statements and functions, 70% branches on the client. A PR that drops below them fails CI. Do not lower the thresholds to make a PR pass.
 
 New behaviour needs a test. A bug fix needs a test that fails without the fix.
+
+## Continuous integration and deployment
+
+- `.github/workflows/ci.yml` runs three jobs on every pull request: `client` (lint, tests with coverage, build), `server` (migrations, seed, security checks) and `docker` (image build and smoke test).
+- `main` is protected: a pull request needs one approval and all three checks green before it can merge.
+- `.github/workflows/cd.yml` runs after a merge to `main`: it re-runs CI, triggers a Render deploy and waits until `GET /api/health` reports the merged commit. It can also be started by hand from the Actions tab.
+- Dependabot opens weekly dependency PRs; they go through the same checks.
+- Run the whole stack locally with `docker compose up --build`, or without Docker as described in the README.
+- Operations, rollback and secrets handling are in [MAINTENANCE.md](MAINTENANCE.md).
 
 ## Database and environment
 
@@ -86,15 +91,15 @@ New behaviour needs a test. A bug fix needs a test that fails without the fix.
 
 ## Releases
 
-- Each milestone is tagged `milestone-N` on the commit that gets submitted, and has a GitHub Release with notes.
+- Each milestone is tagged `milestone-N` on the commit that gets submitted, and has a GitHub Release with notes. The final release is also tagged `v1.0`.
 - Add every user-visible or developer-visible change to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) in the PR that makes it.
 - At release time, rename `Unreleased` to the tag name, start a new empty `Unreleased`, then tag and publish the release:
 
 ```
 git checkout main
 git pull
-git tag milestone-2
-git push origin milestone-2
+git tag -a milestone-3 -m "Milestone 3: deployed v1.0"
+git push origin milestone-3
 ```
 
 ## Bugs

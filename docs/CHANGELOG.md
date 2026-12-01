@@ -2,6 +2,36 @@
 
 All notable changes to Lunchbox Archive are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/), and each release is a `milestone-N` Git tag.
 
+## [Unreleased]
+
+## [v1.0 / milestone-3]
+
+Deployed release: containers, automated checks on every pull request, and a public site.
+
+### Added
+- `Dockerfile` (multi-stage build; one image serves the API and the built client), `docker-compose.yml` with PostgreSQL, and an entrypoint that runs migrations and optionally the seed on start.
+- `render.yaml`, a Render Blueprint describing the web service and database.
+- GitHub Actions CI on every pull request: client lint, tests with coverage thresholds and build; server migrations on an empty database, seed and security checks; Docker image build and smoke test.
+- GitHub Actions CD: deploys `main` to Render and waits until `/api/health` reports the deployed commit.
+- `/api/health` now reports the running commit.
+- Dependabot configuration for weekly dependency updates.
+- Two new security checks (password hash exposure); `test-security.js` now runs 10 checks.
+- Coverage thresholds enforced in CI (80% lines, statements and functions, 70% branches).
+- `docs/METRICS.md`, `docs/RISKS.md`, `docs/MAINTENANCE.md`.
+- `server/.env.example` (the README referred to it but it was missing from the repository).
+
+### Changed
+- The server serves the built client, with a JSON 404 for unknown `/api` paths.
+- Auth routes and the global error handler return generic error messages; login validates its input.
+- Client lint errors fixed (11 problems down to 0) so lint can be enforced in CI.
+- README, QA plan, security notes and contributing guide updated for deployment.
+
+### Fixed
+- **Register and login returned the user's `passwordHash`.** They now return only `id` and `username`. Found by the new security checks.
+
+### Known limitations
+- No rate limiting, no backend unit tests, tokens kept in `localStorage`. See `docs/RISKS.md`.
+
 ## [milestone-2]
 
 ### Added
@@ -15,8 +45,6 @@ All notable changes to Lunchbox Archive are recorded here. The format follows [K
 - Seed script (`npm run seed`) with test accounts and 15 sample listings.
 - Security evidence script (`server/test-security.js`) and captured before-fix results.
 - `CONTRIBUTING.md` documenting branching, commit, review, and release conventions.
-- `SECURITY.md` with a threat model, OWASP Top 10:2025 review, and before/after evidence.
-- Test and coverage section, Milestone 2 verification steps, and known gaps in the README.
 
 ### Changed
 - Create, edit, delete, and buy now require login. The seller and buyer come from the verified token, not the request body.
@@ -24,9 +52,6 @@ All notable changes to Lunchbox Archive are recorded here. The format follows [K
 - The client loads every page of listings, so none are hidden from Browse, search, and filters.
 - Token secrets are required at startup; the insecure development fallbacks were removed.
 - Token signing and verification are pinned to HS256.
-- Renamed `Docs/` to `docs/` and `docs/Demos` to `docs/demos` so folder names are lowercase.
-- Pinned `jsdom` to v26 in `client/` so the unit tests run on older Node versions. Node 22 or newer is recommended.
-- `docs/QA.md` updated with the measured coverage and the Milestone 2 status.
 - Unexpected errors on listing routes return a generic 500 and no longer expose internal error text.
 
 ### Fixed
